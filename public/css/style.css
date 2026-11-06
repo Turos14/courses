@@ -854,3 +854,84 @@ main {
     gap: 8px;
     margin-bottom: 14px;
 }
+
+/* --- Calendrier sur grand écran : calendrier à gauche, plats à droite --- */
+.calendar-dish-panel {
+    display: none;
+}
+
+@media (min-width: 768px) {
+    /* La vue calendrier s'élargit (les autres vues gardent leur colonne de 500px). */
+    #view-calendar {
+        max-width: 1100px;
+    }
+
+    .calendar-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        gap: 20px;
+        align-items: start;
+    }
+
+    .calendar-dish-panel {
+        display: flex;
+        flex-direction: column;
+        position: sticky;
+        top: 0;
+        max-height: calc(100vh - 220px);
+        background: white;
+        border: 1.5px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 14px;
+    }
+}
+
+.dish-panel-hint {
+    margin-bottom: 10px;
+    font-size: 0.85rem;
+}
+
+.dish-panel-hint-armed {
+    color: #2563eb;
+    font-weight: 600;
+}
+
+.dish-panel-list {
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.dish-panel-item {
+    width: 100%;
+    text-align: left;
+    padding: 12px 14px;
+    background: #f9fafb;
+    border: 1.5px solid #e5e7eb;
+    border-radius: 12px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: #1f2937;
+    cursor: grab;
+    flex-shrink: 0;
+}
+
+.dish-panel-item.armed {
+    background: #eff6ff;
+    border-color: #2563eb;
+    color: #1d4ed8;
+}
+
+.week-meal-slot-target {
+    border-style: dashed;
+    border-color: #3b82f6;
+}
+
+.week-meal-slot-dragover {
+    background: #eff6ff;
+    border-color: #2563eb;
+}

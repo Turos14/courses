@@ -213,3 +213,37 @@ test('la barre d\'onglets du choix de plat reste à sa hauteur normale même ave
     });
     expect(tabsHeight.clientHeight).toBeCloseTo(tabsHeight.scrollHeight, 0);
 });
+
+test('sur grand écran, les plats sont à droite du calendrier et se placent en touchant un plat puis un repas', async ({ page }) => {
+    await page.setViewportSize({ width: 1180, height: 820 }); // iPad en paysage
+    await createDish(page, 'Pâtes Carbonara', 'Pâtes');
+    await createDish(page, 'Gratin', 'Pommes de terre');
+    await createCalendarFromHome(page, 'Semaine test');
+
+    const panel = page.locator('#calendar-dish-panel');
+    await expect(panel).toBeVisible();
+    const panelBox = await panel.boundingBox();
+    const weekBox = await page.locator('#calendar-week-days').boundingBox();
+    expect(panelBox.x).toBeGreaterThan(weekBox.x + weekBox.width - 1); // plats à droite
+
+    await panel.locator('.dish-panel-item', { hasText: 'Gratin' }).click();
+    await expect(panel.locator('.dish-panel-item.armed')).toHaveText('Gratin');
+    const mardi = weekDayCard(page, 'Mardi');
+    await mealSlot(mardi, 'soir').click();
+
+    // Placé directement, sans passer par la modale de choix.
+    await expect(page.locator('#meal-picker-list')).toHaveCount(0);
+    await expect(mealSlot(mardi, 'soir')).toContainText('Gratin');
+    await expect(panel.locator('.dish-panel-item.armed')).toHaveCount(0);
+
+    // Sans plat "en main", toucher un repas ouvre toujours la modale habituelle.
+    await mealSlot(mardi, 'midi').click();
+    await expect(page.locator('#meal-picker-list')).toBeVisible();
+});
+
+test('sur téléphone, le panneau des plats est masqué', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await createDish(page, 'Pâtes Carbonara', 'Pâtes');
+    await createCalendarFromHome(page, 'Semaine test');
+    await expect(page.locator('#calendar-dish-panel')).toBeHidden();
+});
