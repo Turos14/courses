@@ -14,7 +14,7 @@ Serve `public/` with any static file server and open it in a browser, e.g.:
 npm run serve
 ```
 
-(equivalent to `npx http-server ./public -p 4173`). Then visit `http://localhost:4173/`. Opening `public/index.html` directly via `file://` also works.
+(equivalent to `npx http-server ./public -p 4173 -c-1`; `-c-1` disables HTTP caching so edited CSS/JS is picked up on a plain reload). Then visit `http://localhost:4173/`. Opening `public/index.html` directly via `file://` also works.
 
 There is no linter or formatter in this repo.
 
@@ -33,7 +33,7 @@ npx playwright test tests/dishes.spec.js   # run one file
 npx playwright show-report                 # open the HTML report from the last run
 ```
 
-`playwright.config.js` auto-starts `http-server` on `public/` (port 4173) before the run via `webServer`, so you don't need to serve the app manually. Each test gets a fresh browser context, so `localStorage` is empty at the start of every test — no manual cleanup needed. Use `browser.newContext()` inside a test (see `tests/backup.spec.js`) when you need to simulate a *second*, independent device (e.g. testing a backup restore or an import link), since reusing `page`'s context would share the first device's `localStorage`.
+`playwright.config.js` auto-starts `http-server` on `public/` (port 4173) before the run via `webServer`, so you don't need to serve the app manually. Outside CI, `reuseExistingServer` is on: if `npm run serve` is already running on port 4173, the tests run against that server instead of starting their own. Each test gets a fresh browser context, so `localStorage` is empty at the start of every test — no manual cleanup needed. Use `browser.newContext()` inside a test (see `tests/backup.spec.js`) when you need to simulate a *second*, independent device (e.g. testing a backup restore or an import link), since reusing `page`'s context would share the first device's `localStorage`.
 
 **Gotchas:**
 - Inactive `.view-section`s stay in the DOM (hidden via `display:none`, not removed), and dynamically-built modals/tab bars are re-rendered per view/open. Loose locators like `page.getByText('Ajouter un ingrédient')` or `page.locator('.modal-body')` can match more than one element (e.g. the dish-form's "Ajouter un ingrédient" button and the calendar's "Ajouter un ingrédient isolé" button both contain that substring; the static, hidden `#modal-import` also has class `.modal-body`) and throw a strict-mode violation. Prefer `page.getByRole('button', { name: '...', exact: true })`, scope the locator to a specific container/view, or exclude hidden overlays (`.modal-overlay:not(.hidden) .modal-body`). `getByRole`'s `name` does a case-insensitive **substring** match by default (not `exact`), so even visually distinct labels can collide: the home screen's "Importer une sauvegarde" button (`js/backup.js`) matches `getByRole('button', { name: 'Importer' })` just as much as the recipe/calendar import modals' own "Importer" button — scope those to their modal (e.g. `page.locator('#modal-import').getByRole('button', { name: 'Importer' })`, or `#modal-ok` for the generic `showCustomModal` confirm button) rather than assuming a differently-worded label is automatically unambiguous.
@@ -48,7 +48,7 @@ Every local CSS/JS/icon/manifest `<script>`/`<link>` tag in `public/index.html` 
 
 ## Architecture
 
-**Global mutable state, no framework, no modules.** All scripts are loaded as plain, non-module `<script>` tags in a fixed order (`public/index.html:213-223`) and communicate through variables/functions attached to `window`. There is no bundler and no import/export syntax — load order in `index.html` matters and must be preserved when adding new files.
+**Global mutable state, no framework, no modules.** All scripts are loaded as plain, non-module `<script>` tags in a fixed order (`public/index.html:208-219`) and communicate through variables/functions attached to `window`. There is no bundler and no import/export syntax — load order in `index.html` matters and must be preserved when adding new files.
 
 Load order: `state.js` → `storage.js` → `navigation.js` → `modal.js` → `categories.js` → `editor.js` → `shoppingList.js` → `share.js` → `calendar.js` → `calendarShare.js` → `backup.js` → `main.js`.
 
