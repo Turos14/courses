@@ -220,6 +220,7 @@ window.renderCalendarView = function () {
     document.getElementById('calendar-week-label').textContent = formatWeekRange(calendarViewWeekStart);
 
     renderWeekDays(cal);
+    renderDishPanel();
     renderFreeItemsList('breakfastItems');
     renderFreeItemsList('customIngredients');
     updateCalendarActionsState();
@@ -249,12 +250,105 @@ function renderWeekDays(cal) {
                 <span class="week-meal-label">${meal === 'midi' ? '☀️ Midi' : '🌙 Soir'}</span>
                 <span class="week-meal-dishes${names ? '' : ' week-meal-dishes-empty'}">${names || 'Ajouter un plat'}</span>
             `;
-            slot.onclick = (function (k, m) { return function () { window.openMealDishPicker(k, m); }; })(key, meal);
+            if (armedDishId) slot.classList.add('week-meal-slot-target');
+            slot.onclick = (function (k, m) {
+                return function () {
+                    // Un plat "en main" (choisi dans le panneau de droite) : on le dépose
+                    // ici ; sinon, comportement habituel (modale de choix des plats).
+                    if (armedDishId && isDishPanelVisible()) addDishToSlot(k, m, armedDishId);
+                    else window.openMealDishPicker(k, m);
+                };
+            })(key, meal);
+            slot.ondragover = function (e) {
+                e.preventDefault();
+                this.classList.add('week-meal-slot-dragover');
+            };
+            slot.ondragleave = function () { this.classList.remove('week-meal-slot-dragover'); };
+            slot.ondrop = (function (k, m) {
+                return function (e) {
+                    e.preventDefault();
+                    var dishId = e.dataTransfer.getData('text/plain');
+                    if (dishId) addDishToSlot(k, m, dishId);
+                };
+            })(key, meal);
             card.appendChild(slot);
         });
 
         container.appendChild(card);
     }
+}
+
+// --- PANNEAU DES PLATS (à droite du calendrier, grand écran uniquement) ---
+// Sur tablette/ordinateur, le calendrier occupe la gauche et la liste des plats la
+// droite (voir .calendar-layout dans style.css). Deux façons d'y placer un plat : le
+// toucher (il devient le plat "en main", `armedDishId`) puis toucher un repas, ou le
+// glisser-déposer sur un repas. Sur téléphone le panneau est masqué et toucher un repas
+// ouvre toujours la modale `openMealDishPicker`.
+var armedDishId = null;
+
+function isDishPanelVisible() {
+    var panel = document.getElementById('calendar-dish-panel');
+    return !!panel && getComputedStyle(panel).display !== 'none';
+}
+
+function addDishToSlot(dateKey, meal, dishId) {
+    var cal = getActiveCalendar();
+    if (!cal) return;
+    if (!window.dishes.some(function (d) { return d.id === dishId; })) return;
+    if (!cal.assignments[dateKey]) cal.assignments[dateKey] = { midi: [], soir: [] };
+    var list = cal.assignments[dateKey][meal] || (cal.assignments[dateKey][meal] = []);
+    if (list.indexOf(dishId) === -1) list.push(dishId);
+    armedDishId = null;
+    touchActiveCalendar();
+    window.renderCalendarView();
+}
+
+function renderDishPanel() {
+    window.renderCategoryTabs('dish-panel-tabs', 'activeDishPanelCategoryFilter', renderDishPanel);
+
+    var listEl = document.getElementById('dish-panel-list');
+    var hint = document.getElementById('dish-panel-hint');
+    listEl.innerHTML = '';
+
+    if (armedDishId && !window.dishes.some(function (d) { return d.id === armedDishId; })) armedDishId = null;
+    var armed = armedDishId && window.dishes.find(function (d) { return d.id === armedDishId; });
+    hint.textContent = armed
+        ? 'Touchez un repas pour y ajouter « ' + armed.name + ' ».'
+        : 'Touchez un plat puis un repas (ou glissez-le) pour l\'ajouter au calendrier.';
+    hint.classList.toggle('dish-panel-hint-armed', !!armed);
+
+    if (window.dishes.length === 0) {
+        listEl.innerHTML = '<div class="no-data">Aucun plat. Allez dans l\'éditeur pour en ajouter !</div>';
+        return;
+    }
+
+    var visible = window.dishes
+        .filter(function (d) {
+            return window.activeDishPanelCategoryFilter === null || d.categoryId === window.activeDishPanelCategoryFilter;
+        })
+        .slice()
+        .sort(function (a, b) { return a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }); });
+
+    if (visible.length === 0) {
+        listEl.innerHTML = '<div class="no-data">Aucun plat dans cet onglet.</div>';
+        return;
+    }
+
+    visible.forEach(function (dish) {
+        var item = document.createElement('button');
+        item.className = 'dish-panel-item' + (dish.id === armedDishId ? ' armed' : '');
+        item.textContent = dish.name;
+        item.draggable = true;
+        item.onclick = function () {
+            armedDishId = armedDishId === dish.id ? null : dish.id;
+            window.renderCalendarView();
+        };
+        item.ondragstart = function (e) {
+            e.dataTransfer.setData('text/plain', dish.id);
+            e.dataTransfer.effectAllowed = 'copy';
+        };
+        listEl.appendChild(item);
+    });
 }
 
 window.openMealDishPicker = function (dateKey, meal) {

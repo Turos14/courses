@@ -152,6 +152,8 @@
                     </div>
                 </div>
 
+                <div class="calendar-layout">
+                <div class="calendar-main">
                 <div class="calendar-header-row">
                     <button class="calendar-nav-btn" onclick="changeCalendarWeek(-1)" aria-label="Semaine précédente">‹</button>
                     <span id="calendar-week-label" class="calendar-period-label"></span>
@@ -174,6 +176,17 @@
                 <button onclick="addFreeItem('customIngredients')" class="btn-link" style="margin-bottom: 20px;">
                     ➕ Ajouter un ingrédient isolé
                 </button>
+                </div>
+
+                <!-- Panneau des plats à droite du calendrier, sur grand écran uniquement
+                     (tablette/ordinateur, voir .calendar-dish-panel dans style.css). -->
+                <aside id="calendar-dish-panel" class="calendar-dish-panel">
+                    <h2 class="section-title" style="margin-top:0;">🍽️ Plats</h2>
+                    <p id="dish-panel-hint" class="text-muted dish-panel-hint">Touchez un plat puis un repas (ou glissez-le) pour l'ajouter au calendrier.</p>
+                    <div id="dish-panel-tabs" class="category-tabs"></div>
+                    <div id="dish-panel-list" class="dish-panel-list"></div>
+                </aside>
+                </div>
 
                 <div class="fixed-footer">
                     <div class="calendar-actions-footer">
@@ -220,4 +233,4 @@
 
 </body>
 
-</html>
+</html>

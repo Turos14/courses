@@ -10,6 +10,7 @@ window.shoppingListChecked = new Set();
 window.categories = [];
 window.activeCategoryFilter = null;
 window.activeMealPickerCategoryFilter = null;
+window.activeDishPanelCategoryFilter = null; // onglet du panneau de plats à droite du calendrier (grand écran)
 window.savedCalendars = []; // tous les calendriers (locaux + reçus), voir js/calendar.js
 window.activeCalendarId = null; // id du calendrier actuellement affiché/édité dans window.savedCalendars
 var pendingImportedDishes = [];
