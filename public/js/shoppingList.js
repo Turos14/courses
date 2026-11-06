@@ -12,13 +12,22 @@ window.buildShoppingListItems = function (dishCounts, customIngredientsList, dis
     };
     var ingredientsMap = {};
 
+    // Regroupement par nom seul (insensible à la casse) : un même ingrédient présent
+    // dans plusieurs plats avec des quantités différentes (ex. "Pâte feuilletée" sans
+    // quantité dans un plat, "2" dans un autre) doit former UNE seule ligne, pas deux.
+    // Chaque quantité distincte est conservée dans `parts` pour être additionnée ensuite
+    // (voir combineQuantities).
     function addToMap(formattedName, qty, count, originText) {
-        var groupKey = formattedName.toLowerCase() + '___' + qty.toLowerCase();
+        var groupKey = formattedName.toLowerCase();
         if (!ingredientsMap[groupKey]) {
-            ingredientsMap[groupKey] = { name: formattedName, qty: qty, totalCount: 0, origins: [] };
+            ingredientsMap[groupKey] = { name: formattedName, parts: {}, totalCount: 0, origins: [] };
         }
-        ingredientsMap[groupKey].totalCount += count;
-        ingredientsMap[groupKey].origins.push(originText);
+        var group = ingredientsMap[groupKey];
+        var partKey = qty.toLowerCase();
+        if (!group.parts[partKey]) group.parts[partKey] = { qty: qty, count: 0 };
+        group.parts[partKey].count += count;
+        group.totalCount += count;
+        group.origins.push(originText);
     }
 
     // 1. Ingrédients issus des plats comptabilisés
@@ -56,15 +65,50 @@ window.buildShoppingListItems = function (dishCounts, customIngredientsList, dis
 
     return sortedKeys.map(function (key) {
         var obj = ingredientsMap[key];
+        var parts = Object.keys(obj.parts).map(function (k) { return obj.parts[k]; });
+        // Une seule quantité (cas le plus courant) : affichage inchangé, "qté" + "xN".
+        // Plusieurs quantités : on les additionne en une quantité totale, déjà
+        // multipliée par le nombre d'utilisations, d'où totalCount = 1.
+        var single = parts.length === 1;
         return {
             id: 'final-' + Math.random().toString(36).substr(2, 9),
             name: obj.name,
-            qty: obj.qty,
-            totalCount: obj.totalCount,
+            qty: single ? parts[0].qty : combineQuantities(parts),
+            totalCount: single ? obj.totalCount : 1,
             origins: obj.origins
         };
     });
 };
+
+// Additionne des quantités en texte libre ({ qty, count }[]) : les nombres de même unité
+// sont sommés ("200 g" x1 + "300 g" x1 → "500 g"), une quantité vide compte pour 1 unité
+// sans unité, et tout ce qui n'est pas un nombre ("un peu") est gardé tel quel.
+function combineQuantities(parts) {
+    var byUnit = {};
+    var unitOrder = [];
+    var texts = [];
+    parts.forEach(function (p) {
+        var q = p.qty.trim();
+        var match = q === '' ? ['', '1', '', ''] : q.match(/^(\d+(?:[.,]\d+)?)(\s*)(.*)$/);
+        if (!match) {
+            texts.push(q + (p.count > 1 ? ' (x' + p.count + ')' : ''));
+            return;
+        }
+        var unit = match[3].trim();
+        var unitKey = unit.toLowerCase();
+        if (!byUnit[unitKey]) {
+            byUnit[unitKey] = { unit: unit, sep: match[2] ? ' ' : '', total: 0 };
+            unitOrder.push(unitKey);
+        }
+        byUnit[unitKey].total += parseFloat(match[1].replace(',', '.')) * p.count;
+    });
+    var numbers = unitOrder.map(function (k) {
+        var u = byUnit[k];
+        var n = String(Math.round(u.total * 100) / 100).replace('.', ',');
+        return u.unit ? n + u.sep + u.unit : n;
+    });
+    return numbers.concat(texts).join(' + ');
+}
 
 window.renderFinalList = function () {
     var container = document.getElementById('shopping-list-container');

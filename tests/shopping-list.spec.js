@@ -87,3 +87,35 @@ test('le bouton "Liste de courses" du calendrier reste désactivé tant que rien
 
     await expect(page.locator('#btn-calendar-generate')).toBeEnabled();
 });
+
+test('un même ingrédient avec des quantités différentes selon les plats forme une seule ligne', async ({ page }) => {
+    // Bug constaté : "Pâte feuilletée" (sans quantité) dans un plat et "Pâte feuilletée" (2)
+    // dans un autre apparaissaient sur deux lignes séparées.
+    await createDish(page, 'Feuilletés chèvre', ['Pâte feuilletée']);
+    await page.getByText('Éditeur de plats').click();
+    await page.getByRole('button', { name: 'Nouveau plat' }).click();
+    await page.locator('#dish-name').fill('Feuilletés vache qui rit');
+    await page.locator('.ing-name-input').first().fill('pâte feuilletée');
+    await page.locator('#view-dish-form').getByRole('button', { name: '+ Qté' }).first().click();
+    await page.locator('.ing-qty-input').first().fill('2');
+    await page.getByText('Enregistrer le plat').click();
+    await page.locator('#btn-back').click();
+
+    await createCalendarFromHome(page, 'Semaine test');
+    const lundi = weekDayCard(page, 'Lundi');
+    await mealSlot(lundi, 'midi').click();
+    await page.locator('#meal-picker-list').getByText('Feuilletés chèvre').click();
+    await page.locator('#meal-picker-confirm').click();
+    await mealSlot(lundi, 'soir').click();
+    await page.locator('#meal-picker-list').getByText('Feuilletés vache qui rit').click();
+    await page.locator('#meal-picker-confirm').click();
+
+    await page.locator('#btn-calendar-generate').click();
+
+    await expect(page.locator('.shopping-item')).toHaveCount(1);
+    const item = page.locator('.shopping-item');
+    await expect(item.locator('.ing-name-title')).toHaveText('Pâte feuilletée');
+    await expect(item.locator('.ing-qty-badge')).toHaveText('3'); // 1 (sans quantité) + 2
+    await expect(item.locator('.ing-origin-text')).toContainText('Feuilletés chèvre');
+    await expect(item.locator('.ing-origin-text')).toContainText('Feuilletés vache qui rit');
+});
